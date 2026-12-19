@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HP Jadi Kamera Laptop</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="app">
+    <!-- ===== Layar awal: pilih peran ===== -->
+    <section id="home" class="screen">
+      <h1>📷 HP → Kamera Laptop</h1>
+      <p class="sub">Streaming kamera HP ke laptop lewat WebRTC. Tanpa kabel.</p>
+      <div class="cards">
+        <button class="card" id="btnLaptop">
+          <span class="emoji">💻</span>
+          <span class="card-title">Ini Laptop</span>
+          <span class="card-desc">Tampilkan QR &amp; terima video</span>
+        </button>
+        <button class="card" id="btnPhone">
+          <span class="emoji">📱</span>
+          <span class="card-title">Ini HP (Kamera)</span>
+          <span class="card-desc">Kirim kamera ke laptop</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== Mode Laptop (penerima) ===== -->
+    <section id="laptop" class="screen hidden">
+      <div id="laptopWaiting">
+        <h2>Scan dari HP kamu</h2>
+        <p class="sub">Buka kamera HP atau aplikasi QR, arahkan ke kode ini.</p>
+        <div id="qr"></div>
+        <p class="link-row">Atau buka link ini di HP:<br /><a id="shareLink" href="#" target="_blank" rel="noopener"></a></p>
+        <p class="status" id="laptopStatus">Menyiapkan koneksi…</p>
+      </div>
+      <div id="laptopLive" class="hidden">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="toolbar">
+          <span class="badge live">● LIVE</span>
+          <button id="btnFullscreen">⛶ Layar Penuh</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Mode HP (pengirim kamera) ===== -->
+    <section id="phone" class="screen hidden">
+      <video id="localVideo" autoplay playsinline muted></video>
+      <div class="toolbar">
+        <button id="btnFlip">🔄 Balik Kamera</button>
+        <span class="status" id="phoneStatus">Meminta izin kamera…</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

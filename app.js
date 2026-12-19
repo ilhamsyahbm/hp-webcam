@@ -1,0 +1,144 @@
+// HP → Kamera Laptop  (WebRTC + PeerJS)
+// Laptop = penerima video. HP = pengirim kamera.
+// Signaling memakai server publik gratis dari PeerJS (tidak perlu backend).
+
+const $ = (id) => document.getElementById(id);
+const screens = { home: $("home"), laptop: $("laptop"), phone: $("phone") };
+
+function show(name) {
+  Object.values(screens).forEach((s) => s.classList.add("hidden"));
+  screens[name].classList.remove("hidden");
+}
+
+// Kode laptop bisa dititip lewat URL: ...?call=<id>
+const callId = new URLSearchParams(location.search).get("call");
+
+// ---------- Layar awal ----------
+$("btnLaptop").addEventListener("click", startLaptop);
+$("btnPhone").addEventListener("click", () => {
+  const id = callId || prompt("Masukkan kode dari laptop:");
+  if (id) startPhone(id.trim());
+});
+
+// Jika link dibuka dengan kode (hasil scan QR), langsung ke mode kamera.
+if (callId) startPhone(callId.trim());
+
+// ================= LAPTOP (penerima) =================
+function startLaptop() {
+  show("laptop");
+  const peer = new Peer();
+
+  peer.on("open", (id) => {
+    const link = `${location.origin}${location.pathname}?call=${id}`;
+    const a = $("shareLink");
+    a.href = link;
+    a.textContent = link;
+
+    QRCode.toCanvas(
+      document.createElement("canvas"),
+      link,
+      { width: 240, margin: 1 },
+      (err, canvas) => {
+        if (err) return;
+        const box = $("qr");
+        box.innerHTML = "";
+        box.appendChild(canvas);
+      }
+    );
+    $("laptopStatus").textContent = "Menunggu HP terhubung…";
+  });
+
+  peer.on("call", (call) => {
+    call.answer(); // laptop tidak mengirim stream, hanya menerima
+    call.on("stream", (remoteStream) => {
+      $("remoteVideo").srcObject = remoteStream;
+      $("laptopWaiting").classList.add("hidden");
+      $("laptopLive").classList.remove("hidden");
+    });
+    call.on("close", () => location.reload());
+  });
+
+  peer.on("error", (e) => {
+    $("laptopStatus").textContent = "Error koneksi: " + e.type;
+  });
+}
+
+$("btnFullscreen").addEventListener("click", () => {
+  const v = $("remoteVideo");
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  } else {
+    (v.requestFullscreen || v.webkitRequestFullscreen)?.call(v);
+  }
+});
+
+// ================= HP (pengirim kamera) =================
+let localStream = null;
+let currentCall = null;
+let facingMode = "environment"; // mulai dari kamera belakang
+let wakeLock = null;
+
+async function startPhone(remoteId) {
+  show("phone");
+  try {
+    localStream = await getCamera(facingMode);
+    $("localVideo").srcObject = localStream;
+    $("phoneStatus").textContent = "Menghubungkan ke laptop…";
+
+    const peer = new Peer();
+    peer.on("open", () => {
+      currentCall = peer.call(remoteId, localStream);
+      $("phoneStatus").textContent = "✅ Terhubung — kamera tampil di laptop";
+      requestWakeLock();
+      currentCall.on("close", () => {
+        $("phoneStatus").textContent = "Koneksi terputus.";
+      });
+    });
+    peer.on("error", (e) => {
+      $("phoneStatus").textContent = "Error koneksi: " + e.type;
+    });
+  } catch (err) {
+    $("phoneStatus").textContent = "Gagal akses kamera: " + err.message;
+  }
+}
+
+async function getCamera(mode) {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: mode } },
+      audio: false,
+    });
+  } catch (e) {
+    // Fallback kalau facingMode tidak didukung
+    return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+}
+
+$("btnFlip").addEventListener("click", async () => {
+  facingMode = facingMode === "user" ? "environment" : "user";
+  try {
+    const newStream = await getCamera(facingMode);
+    const newTrack = newStream.getVideoTracks()[0];
+    if (currentCall) {
+      const sender = currentCall.peerConnection
+        .getSenders()
+        .find((s) => s.track && s.track.kind === "video");
+      if (sender) await sender.replaceTrack(newTrack);
+    }
+    localStream.getTracks().forEach((t) => t.stop());
+    localStream = newStream;
+    $("localVideo").srcObject = localStream;
+  } catch (e) {
+    /* abaikan jika gagal */
+  }
+});
+
+// Jaga layar HP tetap menyala selama streaming
+async function requestWakeLock() {
+  try {
+    if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (wakeLock && document.visibilityState === "visible") requestWakeLock();
+});
