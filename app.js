@@ -29,23 +29,20 @@ function startLaptop() {
   const peer = new Peer();
 
   peer.on("open", (id) => {
+    $("laptopStatus").textContent = "Menunggu HP terhubung…";
+
     const link = `${location.origin}${location.pathname}?call=${id}`;
     const a = $("shareLink");
     a.href = link;
     a.textContent = link;
 
-    QRCode.toCanvas(
-      document.createElement("canvas"),
-      link,
-      { width: 240, margin: 1 },
-      (err, canvas) => {
-        if (err) return;
-        const box = $("qr");
-        box.innerHTML = "";
-        box.appendChild(canvas);
-      }
-    );
-    $("laptopStatus").textContent = "Menunggu HP terhubung…";
+    try {
+      const box = $("qr");
+      box.innerHTML = "";
+      new QRCode(box, { text: link, width: 220, height: 220 });
+    } catch (e) {
+      $("qr").textContent = "(QR gagal dimuat — pakai link di bawah)";
+    }
   });
 
   peer.on("call", (call) => {
@@ -137,7 +134,7 @@ $("btnFlip").addEventListener("click", async () => {
 async function requestWakeLock() {
   try {
     if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
-  } catch (e) {}
+  } catch (e) { }
 }
 document.addEventListener("visibilitychange", () => {
   if (wakeLock && document.visibilityState === "visible") requestWakeLock();
