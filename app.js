@@ -5,6 +5,17 @@
 const $ = (id) => document.getElementById(id);
 const screens = { home: $("home"), laptop: $("laptop"), phone: $("phone") };
 
+// Server STUN + TURN agar video bisa menembus router/NAT yang ketat.
+// TURN gratis dari Open Relay (metered.ca) — kalau sering gagal, ganti dgn TURN sendiri.
+const PEER_CONFIG = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
+    { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" },
+    { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
+  ],
+};
+
 function show(name) {
   Object.values(screens).forEach((s) => s.classList.add("hidden"));
   screens[name].classList.remove("hidden");
@@ -23,7 +34,7 @@ $("btnPhone").addEventListener("click", () => {
 // ================= LAPTOP (penerima) =================
 function startLaptop() {
   show("laptop");
-  const peer = new Peer();
+  const peer = new Peer({ config: PEER_CONFIG });
 
   peer.on("open", (id) => {
     $("laptopStatus").textContent = "Menunggu HP terhubung…";
@@ -79,7 +90,7 @@ async function startPhone(remoteId) {
     $("localVideo").srcObject = localStream;
     $("phoneStatus").textContent = "Menghubungkan ke laptop…";
 
-    const peer = new Peer();
+    const peer = new Peer({ config: PEER_CONFIG });
     peer.on("open", () => {
       currentCall = peer.call(remoteId, localStream);
       $("phoneStatus").textContent = "✅ Terhubung — kamera tampil di laptop";
