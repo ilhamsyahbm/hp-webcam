@@ -83,28 +83,44 @@ let currentCall = null;
 let facingMode = "environment"; // mulai dari kamera belakang
 let wakeLock = null;
 
+let phoneRetries = 0;
+
 async function startPhone(remoteId) {
   show("phone");
   try {
     localStream = await getCamera(facingMode);
     $("localVideo").srcObject = localStream;
-    $("phoneStatus").textContent = "Menghubungkan ke laptop…";
-
-    const peer = new Peer({ config: PEER_CONFIG });
-    peer.on("open", () => {
-      currentCall = peer.call(remoteId, localStream);
-      $("phoneStatus").textContent = "✅ Terhubung — kamera tampil di laptop";
-      requestWakeLock();
-      currentCall.on("close", () => {
-        $("phoneStatus").textContent = "Koneksi terputus.";
-      });
-    });
-    peer.on("error", (e) => {
-      $("phoneStatus").textContent = "Error koneksi: " + e.type;
-    });
+    connectPhone(remoteId);
   } catch (err) {
     $("phoneStatus").textContent = "Gagal akses kamera: " + err.message;
   }
+}
+
+function connectPhone(remoteId) {
+  $("phoneStatus").textContent = "Menghubungkan ke laptop…";
+  const peer = new Peer({ config: PEER_CONFIG });
+
+  peer.on("open", () => {
+    phoneRetries = 0;
+    currentCall = peer.call(remoteId, localStream);
+    $("phoneStatus").textContent = "✅ Terhubung — kamera tampil di laptop";
+    requestWakeLock();
+    currentCall.on("close", () => {
+      $("phoneStatus").textContent = "Koneksi terputus.";
+    });
+  });
+
+  // Server signaling gratis kadang sibuk → coba ulang otomatis
+  peer.on("error", (e) => {
+    if ((e.type === "network" || e.type === "server-error") && phoneRetries < 6) {
+      phoneRetries++;
+      $("phoneStatus").textContent = `Server sibuk, mencoba ulang (${phoneRetries}/6)…`;
+      try { peer.destroy(); } catch (_) {}
+      setTimeout(() => connectPhone(remoteId), 2500);
+    } else {
+      $("phoneStatus").textContent = "Error koneksi: " + e.type;
+    }
+  });
 }
 
 async function getCamera(mode) {
