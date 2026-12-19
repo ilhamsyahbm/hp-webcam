@@ -20,9 +20,6 @@ $("btnPhone").addEventListener("click", () => {
   if (id) startPhone(id.trim());
 });
 
-// Jika link dibuka dengan kode (hasil scan QR), langsung ke mode kamera.
-if (callId) startPhone(callId.trim());
-
 // ================= LAPTOP (penerima) =================
 function startLaptop() {
   show("laptop");
@@ -134,8 +131,12 @@ $("btnFlip").addEventListener("click", async () => {
 async function requestWakeLock() {
   try {
     if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
-  } catch (e) { }
+  } catch (e) {}
 }
 document.addEventListener("visibilitychange", () => {
   if (wakeLock && document.visibilityState === "visible") requestWakeLock();
 });
+
+// Jika link dibuka dengan kode (hasil scan QR), langsung ke mode kamera.
+// Diletakkan paling bawah agar semua variabel di atas sudah siap.
+if (callId) startPhone(callId.trim());
